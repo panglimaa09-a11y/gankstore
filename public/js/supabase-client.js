@@ -186,6 +186,45 @@
       });
     },
 
+    /* ---------- Karyawan Online (patch 16, perintah Tuan 10 Des 2026)
+       Heartbeat: user yang login meng-update last_seen_at miliknya
+       sendiri (policy profiles_update_own sudah mengizinkan ini).
+       listStaff: admin membaca semua profil karyawan (policy
+       profiles_select_admin). Online = aktif < 5 menit terakhir. */
+    touchPresence: function(){
+      needClient();
+      var uid = _meCache && _meCache.id;
+      var p = uid ? Promise.resolve(uid) : client.auth.getUser().then(function(r){ return r.data && r.data.user && r.data.user.id; });
+      return p.then(function(id){
+        if (!id) return null;
+        return client.from("profiles").update({ last_seen_at: new Date().toISOString() }).eq("id", id)
+          .then(function(res){ return take(res); });
+      });
+    },
+    listStaff: function(){
+      needClient();
+      return client.from("profiles")
+        .select("id,name,email,is_admin,is_topup_provider,last_seen_at")
+        .or("is_topup_provider.eq.true,is_admin.eq.true")
+        .order("last_seen_at", { ascending: false, nullsFirst: false })
+        .then(function(res){ return take(res); });
+    },
+    /* Keuangan per karyawan (patch 17): pesanan TERJUAL yang dicatat
+       sistem atas nama si pengonfirmasi (processed_by) + paket yang
+       dibuat tiap staf (created_by). Admin saja yang bisa baca orders. */
+    listStaffFinance: function(){
+      needClient();
+      return client.from("orders")
+        .select("invoice_no,processed_by,total,status,kind,game")
+        .eq("status", "terjual").not("processed_by", "is", null)
+        .then(function(res){ return take(res); });
+    },
+    listPackageCreators: function(){
+      needClient();
+      return client.from("topup_packages").select("id,created_by,game")
+        .then(function(res){ return take(res); });
+    },
+
     /* ---------- settings (saklar toko) ---------- */
     getSettings: function(force){
       needClient();

@@ -433,6 +433,12 @@
           <p>Area khusus penjual. Setiap tugas punya halamannya sendiri di menu di atas.</p>
         </div>
         <div class="stats" id="adminStats"></div>
+        <div class="info-box" id="staffOnlineBox" style="margin-top:18px">
+          <h3>Karyawan Online</h3>
+          <p class="set-note">Staf top up &amp; admin — <b>Online</b> kalau aktif dalam 5 menit terakhir, <b>Offline</b> kalau tidak.</p>
+          <div id="staffOnlineList"><p class="set-note">Memuat…</p></div>
+          <button class="btn-detail" id="btnRefreshStaff" type="button">Muat ulang</button>
+        </div>
         <div class="admin-dash-grid">
           <a class="admin-menu-card" href="#/admin/tambah"><span class="amc-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg></span><b>Tambah Akun</b><span>Pajang akun Point Blank baru ke katalog: rank, senjata, harga, foto.</span><span class="arr">Buka halaman Tambah Akun →</span></a>
           <a class="admin-menu-card" href="#/admin/stok"><span class="amc-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg></span><b>Daftar Stok</b><span>Lihat semua stok, konfirmasi pesanan yang lunas, pajang lagi, atau hapus akun.</span><span class="arr">Buka halaman Daftar Stok →</span></a>
@@ -926,8 +932,8 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="js/config.js?v=10"></script>
-    <script src="js/supabase-client.js?v=14"></script>
-    <script src="js/app.js?v=15"></script>
+    <script src="js/supabase-client.js?v=16"></script>
+    <script src="js/app.js?v=17"></script>
     <script src="js/lamp.js"></script>
     <script src="js/topup.js?v=13"></script>
     <script src="js/qrcode.js?v=7"></script>

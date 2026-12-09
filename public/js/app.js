@@ -826,6 +826,7 @@ function initServer(attempt){
       }
       function afterLogin(u){
         renderAuth();
+        startPresenceHeartbeat();
         showToast("Selamat datang, "+u.name.split(" ")[0]+"!");
         startOrderWatcher();
         if(pendingAdmin){
@@ -1145,6 +1146,55 @@ function initServer(attempt){
           '<div class="stat"><b>'+formatIDR(totalRevenue())+'</b><span>Total penjualan</span></div>'+
           '<div class="stat"><b>'+analytics.orders.length+'</b><span>Pesanan masuk</span></div>'+
           '<div class="stat"><b>Midtrans</b><span>Pembayaran invoice · biaya admin ' + feePct() + ' — <a href="#/admin/pengaturan" style="color:var(--accent-strong);font-weight:800">detail di Pengaturan</a></span></div>';
+        renderStaffOnline();
+      }
+
+      /* ---------- Karyawan Online (perintah Tuan, 10 Des 2026) ----------
+         Admin lihat staf (provider top up PB + admin) yang Online /
+         Offline. Online = last_seen_at dalam 5 menit terakhir.
+         Heartbeat jalan untuk user yang login sebagai admin/provider. */
+      var _presenceTimer = null;
+      function startPresenceHeartbeat(){
+        if (_presenceTimer) return;
+        function beat(){ try { if (Server.user && (isAdminUser() || isTopupProviderUser())) Supa.touchPresence().catch(function(){}); } catch (e) {} }
+        beat();
+        _presenceTimer = setInterval(beat, 60000);
+        document.addEventListener("visibilitychange", function(){ if (!document.hidden) beat(); });
+      }
+      function renderStaffOnline(){
+        var wrap = document.getElementById("staffOnlineBox");
+        var box = document.getElementById("staffOnlineList");
+        if (!wrap || !box) return;
+        if (!isAdminUser()) { wrap.style.display = "none"; return; }
+        wrap.style.display = "";
+        var btn = document.getElementById("btnRefreshStaff");
+        if (btn && !btn._staffBound) { btn._staffBound = true; btn.addEventListener("click", function(){ renderStaffOnline(); }); }
+        Promise.all([Supa.listStaff(), Supa.listStaffFinance().catch(function(){ return []; }), Supa.listPackageCreators().catch(function(){ return []; })]).then(function(all){
+          var list = all[0], fin = all[1] || [], pkgs = all[2] || [];
+          if (!list || !list.length) { box.innerHTML = '<p class="set-note">Belum ada karyawan.</p>'; return; }
+          var now = Date.now();
+          box.innerHTML = list.map(function(s){
+            var last = s.last_seen_at ? new Date(s.last_seen_at).getTime() : 0;
+            var online = last && (now - last) <= 5 * 60 * 1000;
+            var when = s.last_seen_at ? new Date(s.last_seen_at).toLocaleString("id-ID") : "belum pernah aktif";
+            var role = s.is_admin ? "Admin" : (s.is_topup_provider ? "Provider Top Up PB" : "Karyawan");
+            /* Keuangan per karyawan — dihitung SISTEM dari pesanan yang
+               dikonfirmasi atas namanya (patch 17), bukan laporan ketikan.
+               Order lama sebelum patch 17 tidak tercatat namanya. */
+            var my = fin.filter(function(o){ return o.processed_by === s.id; });
+            var nTopup = 0, nAkun = 0, sum = 0;
+            my.forEach(function(o){ sum += Number(o.total) || 0; if (o.kind === "topup") nTopup++; else if (o.kind === "akun") nAkun++; });
+            var nPkg = pkgs.filter(function(p){ return p.created_by === s.id; }).length;
+            var finText = my.length
+              ? "Diproses: " + my.length + " pesanan • " + formatIDR(sum) + (nTopup ? " (Top Up: " + nTopup + ")" : "") + (nAkun ? " (Akun: " + nAkun + ")" : "") + " • Paket dibuat: " + nPkg
+              : "Belum ada pesanan tercatat atas nama ini • Paket dibuat: " + nPkg;
+            return '<div class="unit-row"><div><b>' + esc(s.name || s.email) + '</b> <span class="chip">' + role + '</span>' +
+              '<div class="set-note">' + esc(s.email) + '</div>' +
+              '<div class="set-note">' + finText + '</div></div>' +
+              '<div><span class="chip" style="background:' + (online ? '#dcfce7;color:#166534' : '#fee2e2;color:#991b1b') + '">' + (online ? '● Online' : '○ Offline') + '</span>' +
+              '<div class="set-note">' + (online ? 'Aktif' : 'Tidak aktif — terakhir ' + esc(when)) + '</div></div></div>';
+          }).join("") + '<p class="set-note">Data dihitung sistem dari pesanan yang dikonfirmasi — pesanan lama sebelum fitur ini tidak tercatat namanya.</p>';
+        }).catch(function(){ box.innerHTML = '<p class="set-note">Gagal memuat daftar karyawan.</p>'; });
       }
 
       /* ---------- Daftar Stok (admin) — model unit ----------
@@ -1899,6 +1949,7 @@ function initGoogleSignIn(){
            / PWA / watcher) tidak boleh mematikan langkah lain. */
         try { render(); } catch (e) { console.error("boot render", e); }
         try { renderAuth(); } catch (e) { console.error("boot renderAuth", e); }
+        try { startPresenceHeartbeat(); } catch (e) { console.error("boot presence", e); }
         try { applyRoute(); } catch (e) { console.error("boot applyRoute", e); }
         try { initGoogleSignIn(); } catch (e) { console.error("boot google", e); }
         try { startOrderWatcher(); } catch (e) { console.error("boot watcher", e); }
