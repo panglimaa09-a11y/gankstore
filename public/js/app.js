@@ -183,6 +183,27 @@ function healthOnce(){
   return Promise.race([probe, timeout]);
 }
 
+/* ---------- updateTopupMaintUI: semua tulisan "maintenance" yang
+   sifatnya STATIS di HTML (badge sidebar, badge banner, kalimat di
+   halaman Top Up & Cara Beli) harus ikut flag database — kalau tidak,
+   tulisannya tetap tampil walau Top Up sudah aktif (bug yang Tuan
+   laporkan 10 Des 2026, screenshot halaman Top Up). ---------- */
+window.updateTopupMaintUI = function(isMaint){
+  try {
+    document.querySelectorAll(".nav-maint, .banner-maint").forEach(function(el){
+      el.style.display = isMaint ? "" : "none";
+    });
+    var d = document.getElementById("topupPageDesc");
+    if (d) d.textContent = isMaint
+      ? "Top up diamond, UC, dan mata uang game lainnya. Saat ini sedang maintenance — kembali lagi nanti."
+      : "Top up diamond, UC, dan mata uang game lainnya. Pilih game, pilih paket, bayar via QRIS — diproses manual setelah lunas.";
+    var c = document.getElementById("caraBeliTopupNote");
+    if (c) c.innerHTML = isMaint
+      ? "<strong>Saat ini Top Up sedang maintenance</strong> — order top up belum bisa dibuat. Akun Point Blank tetap bisa dibeli seperti biasa."
+      : "<strong>Top Up sudah aktif</strong> — order top up bisa dibuat. Akun Point Blank tetap bisa dibeli seperti biasa.";
+  } catch (e) {}
+};
+
 /* ---------- initServer: sama seperti lama, tapi flag Top Up dibaca
    dari settings Supabase (bukan config.js saja). ---------- */
 function initServer(attempt){
@@ -191,14 +212,7 @@ function initServer(attempt){
     Server.enabled = true;
     if (health && typeof health.topup_maintenance === "boolean") {
       window.GS_CONFIG.TOPUP_MAINTENANCE = health.topup_maintenance;
-      /* Badge "Maintenance" di sidebar itu HTML statis — kalau tidak
-         disembunyikan di sini, dia tetap tampil walau database sudah
-         'false' (bug yang Tuan laporkan 10 Des 2026). */
-      try {
-        document.querySelectorAll(".nav-maint").forEach(function(el){
-          el.style.display = health.topup_maintenance ? "" : "none";
-        });
-      } catch (e) {}
+      if (window.updateTopupMaintUI) window.updateTopupMaintUI(health.topup_maintenance);
     }
     try { if (window.Supa && Supa.getSettings) Supa.getSettings().then(function(s){ applyStoreSettings(s || {}); }).catch(function(){}); } catch (e) {}
     return Promise.all([
@@ -1722,11 +1736,7 @@ function initGoogleSignIn(){
           save([["topup_maintenance", tm2.checked ? "true" : "false"]], "topupNote", tm2.checked ? "Top Up maintenance aktif. Pembeli tidak bisa order." : "Top Up dibuka kembali.");
           setTxt("topupMaintState", tm2.checked ? "Maintenance aktif. Pembeli tidak bisa order top up." : "Aktif. Pembeli bisa order top up.");
           if (window.GS_CONFIG) window.GS_CONFIG.TOPUP_MAINTENANCE = tm2.checked;
-          try {
-            document.querySelectorAll(".nav-maint").forEach(function(el){
-              el.style.display = tm2.checked ? "" : "none";
-            });
-          } catch (e) {}
+          if (window.updateTopupMaintUI) window.updateTopupMaintUI(tm2.checked);
         }); }
         var sc2 = $("setStoreClosed");
         if (sc2 && !sc2._wired) { sc2._wired = true; sc2.addEventListener("change", function(){
