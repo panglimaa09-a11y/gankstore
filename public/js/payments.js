@@ -83,8 +83,9 @@ function manualQrisBlock(o){
     '<div class="qris-code" id="qrisCode"></div>' +
     '<button class="qris-refresh" type="button" id="btnRefreshQris"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>Refresh QRIS</button>' +
     '<p class="qris-total">Total bayar: <b>' + total + '</b></p>' +
-    '<p>Setelah bayar, kirim bukti pembayaran ke WhatsApp toko (' + storeWaDisplay() + '). Begitu dikonfirmasi lunas, data akun langsung diserahkan ke kamu.</p>' +
-    '<a class="btn-pay" id="btnWaProof" href="' + storeWaLink("Invoice bukti pembayaran " + o.invoiceNo + " — total " + total + ". Foto bukti terlampir.") + '" target="_blank" rel="noopener">Kirim Bukti via WhatsApp</a></div>';
+    '<p>Setelah bayar, struk <strong>wajib</strong> dikirim ke WhatsApp toko (' + storeWaDisplay() + ') atau ke Chat Admin — untuk proses transfer uang. Begitu dikonfirmasi lunas, data akun langsung diserahkan ke kamu.</p>' +
+    '<a class="btn-pay" id="btnWaProof" href="' + storeWaLink("Invoice bukti pembayaran " + o.invoiceNo + " — total " + total + ". Foto bukti terlampir.") + '" target="_blank" rel="noopener">Kirim Bukti via WhatsApp</a>' +
+    '<button class="btn-pay" type="button" id="btnChatProof" style="margin-top:10px">Kirim Struk ke Chat Admin</button></div>';
 }
 
 /* Blok tombol bayar di halaman invoice (dipanggil dari renderInvoice). */

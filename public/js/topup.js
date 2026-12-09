@@ -123,7 +123,7 @@ var TopUp = (function(){
         el.innerHTML = '<div class="card-body"><div class="card-title">' + esc(p.name) + '</div>' +
           '<div class="card-specs"><span>' + esc(String(p.amount)) + " " + esc(p.currency) + '</span><span>' + esc(p.game) + '</span></div>' +
           '<div class="card-foot"><div class="pkg-price">' + formatIDR(p.price) + '</div>' +
-          '<div style="font-size:13px;color:var(--ink-faint);font-weight:600">+ biaya admin ' + feePct() + ' · total ' + formatIDR(Number(p.price || 0) + adminFee(p.price)) + '</div>' +
+          '<div style="font-size:13px;color:var(--ink-faint);font-weight:600">Termasuk PPN 11% · + biaya admin ' + feePct() + ' · total ' + formatIDR(Number(p.price || 0) + adminFee(p.price)) + '</div>' +
           '<div class="card-actions"><button class="btn-buy" type="button" data-pick="' + p.id + '">Pilih Paket</button></div></div></div>';
         box.appendChild(el);
       });
@@ -161,8 +161,12 @@ var TopUp = (function(){
       return;
     }
     var fee = adminFee(selectedPkg.price);
+    /* PPN 11% SUDAH termasuk di harga paket (perintah Tuan 10 Des 2026):
+       total bayar TIDAK naik — PPN hanya dipecah tampilannya di sini. */
+    var ppn = Math.round(Number(selectedPkg.price || 0) - Number(selectedPkg.price || 0) / 1.11);
     sel.innerHTML = "<b>" + esc(selectedPkg.name) + "</b> — " + esc(selectedPkg.game) + " (" + esc(String(selectedPkg.amount)) + " " + esc(selectedPkg.currency) + ")";
     box.innerHTML = '<div class="inv-row"><span>Harga paket</span><b>' + formatIDR(selectedPkg.price) + '</b></div>' +
+      '<div class="inv-row"><span>PPN 11% (termasuk di harga)</span><b>' + formatIDR(ppn) + '</b></div>' +
       '<div class="inv-row"><span>Biaya admin (' + feePct() + ')</span><b>' + formatIDR(fee) + '</b></div>' +
       '<div class="inv-row total"><span>Total bayar</span><b>' + formatIDR(Number(selectedPkg.price || 0) + fee) + '</b></div>';
   }
@@ -208,25 +212,46 @@ var TopUp = (function(){
 
   /* ---------- admin: kelola paket + proses pesanan top up ---------- */
   function renderTopupAdmin(){
+    /* Provider top up PB: hanya boleh isi paket Point Blank (patch 15).
+       Admin tetap bisa isi semua game. */
+    var isProv = !!(window.Server && Server.user && Server.user.is_topup_provider && !Server.user.is_admin);
     var sel = document.getElementById("tpGame");
     if (sel && !sel.options.length) {
       (window.GS_CONFIG.TOPUP_GAMES || []).forEach(function(g){
+        if (isProv && g.name !== "Point Blank") return;
         var o = document.createElement("option"); o.value = g.name; o.textContent = g.name; sel.appendChild(o);
       });
       sel.addEventListener("change", updateCurrencyHint);
       updateCurrencyHint();
     }
+    if (sel && isProv) { sel.value = "Point Blank"; sel.disabled = true; updateCurrencyHint(); }
+    /* PPN 11% — hint live di form harga (harga sudah termasuk PPN). */
+    updatePpnHint();
+    /* Laporan ke admin — hanya untuk provider, bukan admin. */
+    var rpPanel = document.getElementById("providerReportPanel");
+    if (rpPanel) rpPanel.hidden = !isProv;
+    var rpBtn = document.getElementById("btnSendProviderReport");
+    if (rpBtn && !rpBtn.dataset.bound) {
+      rpBtn.dataset.bound = "1";
+      rpBtn.addEventListener("click", sendProviderReport);
+    }
+    var tpPrice = document.getElementById("tpPrice");
+    if (tpPrice && !tpPrice.dataset.ppnBound) {
+      tpPrice.dataset.ppnBound = "1";
+      tpPrice.addEventListener("input", updatePpnHint);
+    }
     var list = document.getElementById("topupPkgList");
     if (list) {
       list.innerHTML = "";
-      if (!packages.length) {
+      var shownPkgs = isProv ? packages.filter(function(p){ return p.game === "Point Blank"; }) : packages;
+      if (!shownPkgs.length) {
         list.innerHTML = '<p class="stock-empty">Belum ada paket top up. Tambahkan paket pertama lewat form di atas — katalog top up mulai kosong dan hanya diisi admin.</p>';
       }
-      packages.slice().sort(function(a, b){ return (b.id || 0) - (a.id || 0); }).forEach(function(p){
+      shownPkgs.slice().sort(function(a, b){ return (b.id || 0) - (a.id || 0); }).forEach(function(p){
         var item = document.createElement("div");
         item.className = "stock-item";
         item.innerHTML = '<div class="thumb"><img src="icon.png" alt="GankStore" /></div>' +
-          '<div class="meta"><b>' + esc(p.name) + '</b><span>' + esc(p.game) + " · " + esc(String(p.amount)) + " " + esc(p.currency) + " · " + formatIDR(p.price) + '</span></div>' +
+          '<div class="meta"><b>' + esc(p.name) + '</b><span>' + esc(p.game) + " · " + esc(String(p.amount)) + " " + esc(p.currency) + " · " + formatIDR(p.price) + ' · termasuk PPN 11%</span></div>' +
           '<div class="acts"><button class="mini" type="button" data-tp-edit="' + p.id + '">Edit</button>' +
           '<button class="mini danger" type="button" data-tp-del="' + p.id + '">Hapus</button></div>';
         list.appendChild(item);
@@ -249,7 +274,11 @@ var TopUp = (function(){
           var row = document.createElement("div");
           row.className = "sales-row";
           var acts = "";
-          if (o.status === "dipesan") acts = '<button class="mini lunas" type="button" data-tu-lunas="' + esc(o.invoiceNo) + '">Konfirmasi Lunas</button><button class="mini" type="button" data-tu-batal="' + esc(o.invoiceNo) + '">Batalkan</button>';
+          /* Provider hanya boleh konfirmasi lunas (pakai RPC provider);
+             batalkan hanya admin. */
+          if (o.status === "dipesan") acts = isProv
+            ? '<button class="mini lunas" type="button" data-tu-lunas="' + esc(o.invoiceNo) + '">Konfirmasi Lunas</button>'
+            : '<button class="mini lunas" type="button" data-tu-lunas="' + esc(o.invoiceNo) + '">Konfirmasi Lunas</button><button class="mini" type="button" data-tu-batal="' + esc(o.invoiceNo) + '">Batalkan</button>';
           row.innerHTML = '<div class="sr-thumb"><img src="icon.png" alt="GankStore" /></div>' +
             '<div class="sr-body"><b>' + esc(o.title) + '</b><span>' + esc(o.invoiceNo) + " · " + orderStatusLabel(o) + " · User ID " + esc(o.userId || "-") + (o.serverId ? " · Server " + esc(o.serverId) : "") + '</span></div>' +
             '<div class="sr-price">' + formatIDR(o.total != null ? o.total : o.price) + '</div>' +
@@ -271,6 +300,44 @@ var TopUp = (function(){
     if (!sel || !hint) return;
     var cfg = gameCfg(sel.value);
     hint.textContent = "Mata uang untuk " + cfg.name + ": " + cfg.currency + (cfg.needsServer ? " — pembeli wajib isi " + cfg.serverLabel + "." : ".");
+  }
+  /* PPN 11% sudah termasuk di harga paket — pecah tampilannya supaya
+     staf & pembeli sama-sama lihat. Dipanggil tiap harga diketik/di-edit. */
+  function updatePpnHint(){
+    var inp = document.getElementById("tpPrice");
+    var hint = document.getElementById("tpPpnHint");
+    if (!inp || !hint) return;
+    var price = parseInt(inp.value, 10);
+    if (isNaN(price) || price <= 0) {
+      hint.textContent = "Harga yang diisi sudah termasuk PPN 11% — PPN ditampilkan di paket & invoice pembeli.";
+      return;
+    }
+    var ppn = Math.round(price - price / 1.11);
+    hint.textContent = "Termasuk PPN 11%: " + formatIDR(ppn) + " — harga sebelum PPN " + formatIDR(price - ppn) + ".";
+  }
+  /* Laporan provider ke admin — masuk ke Pesan Support (topik Lainnya,
+     diawali [Laporan Provider PB]) supaya admin membacanya di
+     #/admin/support. Tidak menyentuh data akun sama sekali. */
+  function sendProviderReport(){
+    var ta = document.getElementById("providerReportText");
+    var st = document.getElementById("providerReportStatus");
+    var text = ta ? ta.value.trim() : "";
+    if (!text) { if (st) st.textContent = "Tulis dulu laporannya."; return; }
+    var u = (window.Server && Server.user) || {};
+    if (typeof api !== "function") { if (st) st.textContent = "Gagal: toko belum terhubung."; return; }
+    if (st) st.textContent = "Mengirim…";
+    api("/api/support", { method: "POST", body: {
+      name: u.name || "Provider Top Up PB",
+      contact: u.email || "",
+      topic: "Lainnya",
+      message: "[Laporan Provider PB] " + text
+    } }).then(function(){
+      if (ta) ta.value = "";
+      if (st) st.textContent = "Laporan terkirim ke admin.";
+      showToast("Laporan terkirim ke admin.");
+    }).catch(function(){
+      if (st) st.textContent = "Gagal mengirim laporan. Coba lagi.";
+    });
   }
   function startEditPackage(id){
     var p = null;
@@ -311,7 +378,13 @@ var TopUp = (function(){
     var o = findOrder(invoiceNo);
     if (!o || o.status !== "dipesan") return;
     if (Server.enabled) {
-      api("/api/orders/" + encodeURIComponent(invoiceNo) + "/confirm", { method: "POST" }).then(function(u){
+      /* Provider pakai RPC confirm_topup_order (admin-only RPC akan
+         ditolak untuknya); admin tetap pakai confirm_order biasa. */
+      var isProv = !!(window.Server && Server.user && Server.user.is_topup_provider && !Server.user.is_admin);
+      var confirmUrl = isProv
+        ? "/api/topup/orders/" + encodeURIComponent(invoiceNo) + "/confirm"
+        : "/api/orders/" + encodeURIComponent(invoiceNo) + "/confirm";
+      api(confirmUrl, { method: "POST" }).then(function(u){
         o.status = "terjual"; o.time = (u.created_at || "").slice(11, 19) || o.time;
         logActivity("lunas", 'Top up "' + o.title + '" lunas & selesai diproses (' + formatIDR(o.price) + ').');
         showEventPopup({ title: o.title, price: o.price, photo: "", game: o.game }, "lunas");

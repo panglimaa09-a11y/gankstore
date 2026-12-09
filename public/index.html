@@ -543,7 +543,7 @@
               <div class="inv-row"><span>Paket top up tersimpan</span><b id="tpPkgCount">…</b></div>
             </div>
             <p class="set-note" id="topupNote"></p>
-            <p style="margin:12px 0 0"><a class="btn-detail" href="#/admin/toppup">Kelola Paket Top Up</a></p>
+            <p style="margin:12px 0 0"><a class="btn-detail" href="#/admin/topup">Kelola Paket Top Up</a></p>
           </div>
           <div class="panel" style="margin-top:20px">
             <h3>Toko</h3>
@@ -731,6 +731,7 @@
               <div class="field"><label for="tpPrice">Harga (Rp)</label><input id="tpPrice" type="number" min="0" step="1000" placeholder="cth. 25000" required /></div>
             </div>
             <p class="hint" id="tpCurrencyHint" style="font-size:13.5px;color:var(--ink-soft);font-weight:600;margin:-4px 0 14px"></p>
+            <p class="hint" id="tpPpnHint" style="font-size:13.5px;color:var(--ink-soft);font-weight:600;margin:-4px 0 14px">Harga yang diisi sudah termasuk PPN 11% — PPN ditampilkan di paket &amp; invoice pembeli.</p>
             <button class="btn-add" type="submit" id="tpSubmitBtn">+ Simpan Paket</button>
             <button class="btn-detail" type="button" id="tpCancelEdit" hidden>Batalkan Edit</button>
           </form>
@@ -742,6 +743,12 @@
         <div class="panel" style="margin-top:20px">
           <h3>Pesanan Top Up Masuk</h3>
           <div class="sales-rows" id="topupOrderList"></div>
+        </div>
+        <div class="panel" id="providerReportPanel" style="margin-top:20px" hidden>
+          <h3>Laporan ke Admin</h3>
+          <p style="color:var(--ink-soft);font-size:14.5px;margin:0 0 10px">Staf provider wajib lapor ke admin setelah isi paket / proses top up — tulis apa yang sudah dikerjakan, admin membacanya di Pesan Support.</p>
+          <textarea id="providerReportText" rows="3" maxlength="1000" placeholder="cth. Sudah isi 5 paket Cash PB, 2 pesanan sudah dikonfirmasi lunas." style="width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;font:inherit"></textarea>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px"><button class="btn-pay" type="button" id="btnSendProviderReport" style="width:auto;padding:10px 18px">Kirim Laporan ke Admin</button><span class="set-note" id="providerReportStatus"></span></div>
         </div>
       </main>
     </section>
@@ -868,6 +875,7 @@
               </div>
               <div class="profile-actions">
                 <a class="btn-dark" id="btnOpenAdmin" href="#/admin" style="text-align:center">Buka Panel Admin</a>
+                <a class="btn-dark" id="btnOpenTopupProvider" href="#/admin/topup" style="text-align:center;display:none">Isi Paket Top Up PB</a>
                 <a class="btn-detail" href="#/katalog">Lihat Katalog</a>
                 <button class="btn-logout" type="button" id="btnLogout">Keluar</button>
               </div>
@@ -918,12 +926,12 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="js/config.js?v=10"></script>
-    <script src="js/supabase-client.js?v=12"></script>
-    <script src="js/app.js?v=12"></script>
+    <script src="js/supabase-client.js?v=13"></script>
+    <script src="js/app.js?v=14"></script>
     <script src="js/lamp.js"></script>
-    <script src="js/topup.js"></script>
+    <script src="js/topup.js?v=13"></script>
     <script src="js/qrcode.js?v=7"></script>
-    <script src="js/payments.js?v=8"></script>
+    <script src="js/payments.js?v=9"></script>
     <script src="js/support-chat.js?v=11"></script>
   </body>
 </html>

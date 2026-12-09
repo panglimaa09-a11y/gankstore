@@ -121,7 +121,7 @@
         if (!session) return { needsConfirmation: true, email: email };
         setSessionCache(session);
         return Supa.me().then(function(me){
-          return { token: session.access_token, id: user.id, name: me.name, email: me.email, is_admin: me.is_admin };
+          return { token: session.access_token, id: user.id, name: me.name, email: me.email, is_admin: me.is_admin, is_topup_provider: me.is_topup_provider };
         });
       });
     },
@@ -132,7 +132,7 @@
           if (res.error) fail(res.error);
           setSessionCache(res.data.session);
           return Supa.me().then(function(me){
-            return { token: res.data.session.access_token, id: res.data.user.id, name: me.name, email: me.email, is_admin: me.is_admin };
+            return { token: res.data.session.access_token, id: res.data.user.id, name: me.name, email: me.email, is_admin: me.is_admin, is_topup_provider: me.is_topup_provider };
           });
         });
     },
@@ -152,7 +152,7 @@
           if (res.error) fail(res.error);
           setSessionCache(res.data.session);
           return Supa.me().then(function(me){
-            return { token: res.data.session.access_token, id: res.data.user.id, name: me.name, email: me.email, is_admin: me.is_admin };
+            return { token: res.data.session.access_token, id: res.data.user.id, name: me.name, email: me.email, is_admin: me.is_admin, is_topup_provider: me.is_topup_provider };
           });
         });
     },
@@ -172,10 +172,10 @@
         if (!session || !session.user) throw new Error("HTTP 401");
         var uid = session.user.id;
         if (_meCache && _meCache.id === uid) return _meCache;
-        return client.from("profiles").select("id,name,email,is_admin")
+        return client.from("profiles").select("id,name,email,is_admin,is_topup_provider")
           .eq("id", uid).single().then(function(res){
             if (res.error) fail(res.error);
-            _meCache = { id: res.data.id, name: res.data.name, email: res.data.email, is_admin: !!res.data.is_admin };
+            _meCache = { id: res.data.id, name: res.data.name, email: res.data.email, is_admin: !!res.data.is_admin, is_topup_provider: !!res.data.is_topup_provider };
             /* Kembali ke halaman sebelum login Google (disimpan saat login). */
             try {
               var back = sessionStorage.getItem("gs_after_oauth");
@@ -306,6 +306,9 @@
       return rpc("create_topup_order", { p_package_id: packageId, p_user_id_game: userId, p_server_id: serverId || "" });
     },
     confirmOrder: function(invoiceNo){ return rpc("confirm_order", { p_invoice: invoiceNo }); },
+    /* Konfirmasi lunas khusus top up PB oleh provider (patch 13):
+       confirm_order admin-only, jadi provider pakai RPC ini. */
+    confirmTopupOrder: function(invoiceNo){ return rpc("confirm_topup_order", { p_invoice: invoiceNo }); },
     cancelOrder: function(invoiceNo){ return rpc("cancel_order", { p_invoice: invoiceNo }); },
     submitProof: function(invoiceNo, proofImage){ return rpc("submit_payment_proof", { p_invoice: invoiceNo, p_proof_image: proofImage }); },
     /* Tampilkan kredensial SATU KALI — fungsi RPC menghapusnya.

@@ -96,6 +96,7 @@ function apiImpl(path, opts){
   if (base === "/api/orders" && method === "GET") return Supa.listOrders(qparam("kind") || null);
   if (base === "/api/orders" && method === "POST") return Supa.createAccountOrder(body.product_id);
   if (seg(1) === "api" && seg(2) === "orders" && seg(4) === "confirm" && method === "POST") return Supa.confirmOrder(decodeURIComponent(seg(3)));
+  if (seg(1) === "api" && seg(2) === "topup" && seg(3) === "orders" && seg(5) === "confirm" && method === "POST") return Supa.confirmTopupOrder(decodeURIComponent(seg(4)));
   if (seg(1) === "api" && seg(2) === "orders" && seg(4) === "cancel" && method === "POST") return Supa.cancelOrder(decodeURIComponent(seg(3)));
   if (seg(1) === "api" && seg(2) === "orders" && seg(4) === "proof" && method === "POST") return Supa.submitProof(decodeURIComponent(seg(3)), body.proof_image);
   if (seg(1) === "api" && seg(2) === "orders" && seg(4) === "credentials" && method === "GET") return Supa.revealCredentials(decodeURIComponent(seg(3)));
@@ -190,6 +191,14 @@ function initServer(attempt){
     Server.enabled = true;
     if (health && typeof health.topup_maintenance === "boolean") {
       window.GS_CONFIG.TOPUP_MAINTENANCE = health.topup_maintenance;
+      /* Badge "Maintenance" di sidebar itu HTML statis — kalau tidak
+         disembunyikan di sini, dia tetap tampil walau database sudah
+         'false' (bug yang Tuan laporkan 10 Des 2026). */
+      try {
+        document.querySelectorAll(".nav-maint").forEach(function(el){
+          el.style.display = health.topup_maintenance ? "" : "none";
+        });
+      } catch (e) {}
     }
     try { if (window.Supa && Supa.getSettings) Supa.getSettings().then(function(s){ applyStoreSettings(s || {}); }).catch(function(){}); } catch (e) {}
     return Promise.all([
@@ -207,7 +216,7 @@ function initServer(attempt){
       if (window.TopUp && TopUp.setPackages) TopUp.setPackages((res[2] || []).map(serverPackageToLocal));
       var acts = res[3] || [];
       if (acts.length) { analytics.activity = acts.map(function(a){ return { time: a.time, tag: a.tag, text: a.text }; }); }
-      if (res[4] && res[4].email) { Server.user = { name: res[4].name, email: res[4].email, is_admin: !!res[4].is_admin }; }
+      if (res[4] && res[4].email) { Server.user = { name: res[4].name, email: res[4].email, is_admin: !!res[4].is_admin, is_topup_provider: !!res[4].is_topup_provider }; }
       if (res[5]) { Server.payments = res[5]; }
       if (Server.user && Server.user.is_admin) {
         return loadUnitsForAdmin();
@@ -572,6 +581,30 @@ function initServer(attempt){
           '<button class="btn-pay" type="button" id="btnUploadProof" disabled>Unggah Bukti Pembayaran</button></div>';
       }
       function wireProofSection(o){
+        /* Struk wajib dikirim ke WA / chat admin untuk proses transfer
+           uang (perintah Tuan 10 Des 2026). Tombol chat admin baru aktif
+           setelah bukti diunggah — sama seperti tombol WA. Klik tombolnya
+           membuka live chat dengan teks struk sudah terisi, pembeli
+           tinggal tekan Kirim; admin membacanya di #/admin/chat. */
+        var chatBtn = document.getElementById("btnChatProof");
+        if (chatBtn) {
+          if (!o.proofImage) {
+            chatBtn.addEventListener("click", function(){
+              showToast("Unggah foto bukti dulu — kirim wajib foto.");
+              var box = document.querySelector(".proof-box"); if (box) box.scrollIntoView({ behavior: "smooth", block: "center" });
+            });
+          } else {
+            chatBtn.addEventListener("click", function(){
+              var fab = document.getElementById("chatFab");
+              if (fab) fab.click();
+              var inp = document.getElementById("chatInput");
+              if (inp) {
+                inp.value = "Struk transfer " + o.invoiceNo + " — " + o.title + " — total " + formatIDR(o.total) + ". Bukti pembayaran sudah saya unggah di invoice. Mohon diproses transfer uangnya, terima kasih.";
+                inp.focus();
+              }
+            });
+          }
+        }
         var wa = document.getElementById("btnWaProof");
         if (wa && !o.proofImage) {
           var locked = document.createElement("button");
@@ -646,10 +679,10 @@ function initServer(attempt){
           if(typeof midtransPayBlock==="function"){payBlock=midtransPayBlock(o);}
           else{
             /* Cadangan bila payments.js gagal dimuat: QRIS manual tetap tampil. */
-            payBlock='<div class="pay-method qris-manual"><b>Bayar manual via QRIS</b><p>Scan kode QRIS di bawah dengan aplikasi apa saja (DANA, GoPay, OVO, m-banking) — bayar <strong>tepat sebesar '+formatIDR(o.total)+'</strong> atas nama NEXORA TEAM.</p><img class="qris-img" src="qris.jpg" alt="Kode QRIS NEXORA TEAM"><p class="qris-total">Total bayar: <b>'+formatIDR(o.total)+'</b></p><p>Setelah bayar, kirim bukti pembayaran ke WhatsApp toko ('+storeWaDisplay()+'). Begitu dikonfirmasi lunas, data akun langsung diserahkan ke kamu.</p><a class="btn-pay" id="btnWaProof" href="'+waProofLink(o)+'" target="_blank" rel="noopener">Kirim Bukti via WhatsApp</a></div><div class="pay-method"><b>Metode pembayaran: Midtrans</b><p>QRIS, e-wallet, atau virtual account bank — total yang dibayar adalah total invoice di atas (harga + biaya admin '+feePct()+').</p></div><button class="btn-pay" type="button" disabled>Bayar via Midtrans</button><p class="pay-note">Pembayaran online masih disiapkan. Invoice ini tetap sah sebagai catatan pesananmu — pembayaran dikonfirmasi dan statusnya berubah jadi Lunas.</p>';
+            payBlock='<div class="pay-method qris-manual"><b>Bayar manual via QRIS</b><p>Scan kode QRIS di bawah dengan aplikasi apa saja (DANA, GoPay, OVO, m-banking) — bayar <strong>tepat sebesar '+formatIDR(o.total)+'</strong> atas nama NEXORA TEAM.</p><img class="qris-img" src="qris.jpg" alt="Kode QRIS NEXORA TEAM"><p class="qris-total">Total bayar: <b>'+formatIDR(o.total)+'</b></p><p>Setelah bayar, struk <strong>wajib</strong> dikirim ke WhatsApp toko ('+storeWaDisplay()+') atau ke Chat Admin — untuk proses transfer uang. Begitu dikonfirmasi lunas, data akun langsung diserahkan ke kamu.</p><a class="btn-pay" id="btnWaProof" href="'+waProofLink(o)+'" target="_blank" rel="noopener">Kirim Bukti via WhatsApp</a><button class="btn-pay" type="button" id="btnChatProof" style="margin-top:10px">Kirim Struk ke Chat Admin</button></div><div class="pay-method"><b>Metode pembayaran: Midtrans</b><p>QRIS, e-wallet, atau virtual account bank — total yang dibayar adalah total invoice di atas (harga + biaya admin '+feePct()+').</p></div><button class="btn-pay" type="button" disabled>Bayar via Midtrans</button><p class="pay-note">Pembayaran online masih disiapkan. Invoice ini tetap sah sebagai catatan pesananmu — pembayaran dikonfirmasi dan statusnya berubah jadi Lunas.</p>';
           }
         }
-        wrap.innerHTML='<div class="invoice-box"><div class="invoice-title">Detail Pesanan</div><div class="invoice-head"><div><div class="invoice-no">'+esc(o.invoiceNo)+'</div><div style="color:var(--ink-faint);font-weight:600;font-size:14px">Dibuat '+o.time+" · "+esc(o.game)+'</div></div>'+statusChip+'</div><div class="inv-rows"><div class="inv-row"><span>Pembeli</span><b>'+esc(o.buyerName)+(o.buyerEmail?" ("+esc(o.buyerEmail)+")":"")+'</b></div><div class="inv-row"><span>'+(o.kind==="topup"?"Top Up":"Produk")+'</span><b>'+esc(o.title)+'</b></div>'+(o.kind==="topup"?'<div class="inv-row"><span>User ID</span><b>'+esc(o.userId||"-")+'</b></div>'+(o.serverId?'<div class="inv-row"><span>Server / Zone ID</span><b>'+esc(o.serverId)+'</b></div>':""):"")+(o.kind!=="topup"?'<div class="inv-row"><span>Jumlah</span><b>1 akun</b></div><div class="inv-row"><span>Metode</span><b>QRIS</b></div>':"")+(o.rank?'<div class="inv-row"><span>Rank</span><b>'+esc(o.rank)+'</b></div>':"")+'<div class="inv-row"><span>Subtotal</span><b>'+formatIDR(o.price)+'</b></div><div class="inv-row"><span>Biaya admin ('+feePct()+')</span><b>'+formatIDR(o.fee)+'</b></div><div class="inv-row total"><span>Total bayar</span><b>'+formatIDR(o.total)+"</b></div></div>"+payBlock+(st!=="terjual"&&st!=="dibatalkan"?proofUploadBlock(o):"")+'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px"><a class="btn-detail" href="#/katalog" style="flex:1">Lihat Katalog</a><a class="btn-detail" href="#/akun" style="flex:1">Pesanan Saya</a></div></div>';
+        wrap.innerHTML='<div class="invoice-box"><div class="invoice-title">Detail Pesanan</div><div class="invoice-head"><div><div class="invoice-no">'+esc(o.invoiceNo)+'</div><div style="color:var(--ink-faint);font-weight:600;font-size:14px">Dibuat '+o.time+" · "+esc(o.game)+'</div></div>'+statusChip+'</div><div class="inv-rows"><div class="inv-row"><span>Pembeli</span><b>'+esc(o.buyerName)+(o.buyerEmail?" ("+esc(o.buyerEmail)+")":"")+'</b></div><div class="inv-row"><span>'+(o.kind==="topup"?"Top Up":"Produk")+'</span><b>'+esc(o.title)+'</b></div>'+(o.kind==="topup"?'<div class="inv-row"><span>User ID</span><b>'+esc(o.userId||"-")+'</b></div>'+(o.serverId?'<div class="inv-row"><span>Server / Zone ID</span><b>'+esc(o.serverId)+'</b></div>':""):"")+(o.kind!=="topup"?'<div class="inv-row"><span>Jumlah</span><b>1 akun</b></div><div class="inv-row"><span>Metode</span><b>QRIS</b></div>':"")+(o.rank?'<div class="inv-row"><span>Rank</span><b>'+esc(o.rank)+'</b></div>':"")+'<div class="inv-row"><span>Subtotal</span><b>'+formatIDR(o.price)+'</b></div>'+(o.kind==="topup"?'<div class="inv-row"><span>PPN 11% (termasuk di harga)</span><b>'+formatIDR(Math.round(o.price-o.price/1.11))+'</b></div>':"")+'<div class="inv-row"><span>Biaya admin ('+feePct()+')</span><b>'+formatIDR(o.fee)+'</b></div><div class="inv-row total"><span>Total bayar</span><b>'+formatIDR(o.total)+"</b></div></div>"+payBlock+(st!=="terjual"&&st!=="dibatalkan"?proofUploadBlock(o):"")+'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px"><a class="btn-detail" href="#/katalog" style="flex:1">Lihat Katalog</a><a class="btn-detail" href="#/akun" style="flex:1">Pesanan Saya</a></div></div>';
         if (typeof renderQrisCode === "function") renderQrisCode(o.total);
         var sp=document.getElementById("btnSnapPay");
         if(sp)sp.addEventListener("click",function(){if(typeof requestSnapPay==="function")requestSnapPay(o.invoiceNo);});
@@ -734,6 +767,14 @@ function initServer(attempt){
         if(Server.enabled)return !!(Server.user&&Server.user.is_admin);
         return String(u.email||"").toLowerCase()===(window.GS_CONFIG.ADMIN_EMAIL||"demo@gankstore.my.id").toLowerCase();
       }
+      /* Provider top up Cash PB (patch 13+15): boleh isi paket PB dan
+         proses order top up PB di #/admin/topup SAJA — bukan admin,
+         tidak bisa buka halaman admin lain, tidak bisa lihat data akun. */
+      function isTopupProviderUser(){
+        var u=currentUser();if(!u)return false;
+        if(Server.enabled)return !!(Server.user&&Server.user.is_topup_provider);
+        return false;
+      }
       function setSession(email){try{if(email)localStorage.setItem(LS_SESSION,email);else localStorage.removeItem(LS_SESSION);}catch(e){}}
       function hashPw(s){var h1=0xdeadbeef,h2=0x41c6ce57;for(var i=0;i<s.length;i++){var ch=s.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677);}h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return (h2>>>0).toString(16)+"-"+(h1>>>0).toString(16);}
       function validEmail(s){return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s);}
@@ -762,8 +803,12 @@ function initServer(attempt){
            jadi hidden saja tidak menyembunyikan tombolnya. */
         var btnAdmin=document.getElementById("btnOpenAdmin");
         if(btnAdmin)btnAdmin.style.display=isAdminUser()?"":"none";
+        /* Tombol provider HANYA untuk staf top up PB — buka halaman
+           isi paket PB, bukan Panel Admin. */
+        var btnProv=document.getElementById("btnOpenTopupProvider");
+        if(btnProv)btnProv.style.display=(isTopupProviderUser()&&!isAdminUser())?"":"none";
         var note=document.getElementById("authHeadNote");
-        if(note)note.textContent=isAdminUser()?"Kamu sudah masuk sebagai admin toko. Dari sini bisa langsung membuka Panel Admin untuk mengelola stok.":"Kamu sudah masuk. Pesananmu ada di bawah — klik invoice-nya untuk melihat status dan data akunmu.";
+        if(note)note.textContent=isAdminUser()?"Kamu sudah masuk sebagai admin toko. Dari sini bisa langsung membuka Panel Admin untuk mengelola stok.":isTopupProviderUser()?"Kamu masuk sebagai provider top up Cash PB. Isi paket Cash PB lewat tombol di bawah — kamu tidak bisa melihat data akun jualan.":"Kamu sudah masuk. Pesananmu ada di bawah — klik invoice-nya untuk melihat status dan data akunmu.";
       }
       function afterLogin(u){
         renderAuth();
@@ -838,7 +883,7 @@ function initServer(attempt){
           /* Sudah login tapi bukan admin: jangan tampilkan isi admin,
              arahkan ke Akun. (pendingAdmin TIDAK diset — kalau diset,
              setelah login non-admin akan diarahkan balik ke #/admin.) */
-          if(!isAdminUser()){showToast("Kamu tidak punya akses ke halaman itu.");location.hash="#/akun";if(getRoute().page==="akun")applyRoute();return;}
+          if(!isAdminUser()&&!(r.page==="admin-toppup"&&isTopupProviderUser())){showToast("Kamu tidak punya akses ke halaman itu.");location.hash="#/akun";if(getRoute().page==="akun")applyRoute();return;}
         }
         var nowMs=Date.now();
         if(analytics.lastRoute!==r.page||nowMs-analytics.lastRouteAt>1200){
@@ -1340,7 +1385,7 @@ function handleGoogleCredential(resp){
   if (!nonce) { formError(googleErrorId(),"Login Google gagal. Coba lagi."); return; }
   try { sessionStorage.setItem("gs_after_oauth", location.hash || "#/"); } catch (e) {}
   Supa.signInWithIdToken(resp.credential, nonce).then(function(r){
-    Server.user = { name: r.name, email: r.email, is_admin: !!r.is_admin };
+    Server.user = { name: r.name, email: r.email, is_admin: !!r.is_admin, is_topup_provider: !!r.is_topup_provider };
     afterLogin(Server.user); refreshServerData();
   }).catch(function(){
     formError(googleErrorId(),"Login Google ditolak oleh server. Coba lagi atau pakai email + password.");
@@ -1430,7 +1475,7 @@ function initGoogleSignIn(){
         if(!pass){formError("loginError","Password belum diisi.");return;}
         if(Server.enabled){
           api("/api/auth/login",{method:"POST",body:{email:email,password:pass}}).then(function(r){
-            setToken(r.token);Server.user={name:r.name,email:r.email,is_admin:!!r.is_admin};
+            setToken(r.token);Server.user={name:r.name,email:r.email,is_admin:!!r.is_admin,is_topup_provider:!!r.is_topup_provider};
             ev.target.reset();afterLogin(Server.user);refreshServerData();
           }).catch(function(){formError("loginError","Email atau password salah, atau server tidak bisa dihubungi.");});
           return;
@@ -1453,7 +1498,7 @@ function initGoogleSignIn(){
         if(pass!==pass2){formError("registerError","Ulangi password tidak sama dengan password.");return;}
         if(Server.enabled){
           api("/api/auth/register",{method:"POST",body:{name:name,email:email,password:pass}}).then(function(r){
-            setToken(r.token);Server.user={name:r.name,email:r.email,is_admin:!!r.is_admin};
+            setToken(r.token);Server.user={name:r.name,email:r.email,is_admin:!!r.is_admin,is_topup_provider:!!r.is_topup_provider};
             ev.target.reset();
             showToast("Akun berhasil dibuat. Selamat datang, "+name.split(" ")[0]+"!");
             afterLogin(Server.user);refreshServerData();
@@ -1677,6 +1722,11 @@ function initGoogleSignIn(){
           save([["topup_maintenance", tm2.checked ? "true" : "false"]], "topupNote", tm2.checked ? "Top Up maintenance aktif. Pembeli tidak bisa order." : "Top Up dibuka kembali.");
           setTxt("topupMaintState", tm2.checked ? "Maintenance aktif. Pembeli tidak bisa order top up." : "Aktif. Pembeli bisa order top up.");
           if (window.GS_CONFIG) window.GS_CONFIG.TOPUP_MAINTENANCE = tm2.checked;
+          try {
+            document.querySelectorAll(".nav-maint").forEach(function(el){
+              el.style.display = tm2.checked ? "" : "none";
+            });
+          } catch (e) {}
         }); }
         var sc2 = $("setStoreClosed");
         if (sc2 && !sc2._wired) { sc2._wired = true; sc2.addEventListener("change", function(){
