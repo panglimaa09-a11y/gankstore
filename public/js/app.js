@@ -1619,7 +1619,8 @@ function initGoogleSignIn(){
       });
       function supportItemHTML(m){
         var replied=m.status==="dibalas";
-        return '<div class="support-item"><div class="support-meta"><b>'+esc(m.name)+'</b><span>'+esc(m.contact)+'</span><span class="support-topic">'+esc(m.topic)+'</span><span>'+esc(m.created_at||"")+'</span><span class="support-status '+(replied?"done":"")+'">'+(replied?"Sudah dibalas":"Baru")+'</span></div><p>'+esc(m.message)+'</p>'+(replied?"":'<button class="mini lunas" type="button" data-replied="'+m.id+'">Tandai sudah dibalas</button>')+"</div>";
+        var isKomplain=m.topic==="Komplain";
+        return '<div class="support-item"'+(isKomplain?' style="border-left:4px solid #dc2626"':"")+'><div class="support-meta"><b>'+esc(m.name)+'</b><span>'+esc(m.contact)+'</span><span class="support-topic"'+(isKomplain?' style="background:#fee2e2;color:#991b1b;font-weight:800"':"")+'>'+esc(m.topic)+'</span><span>'+esc(m.created_at||"")+'</span><span class="support-status '+(replied?"done":"")+'">'+(replied?"Sudah dibalas":"Baru")+'</span></div><p>'+esc(m.message)+'</p>'+(replied?"":'<button class="mini lunas" type="button" data-replied="'+m.id+'">Tandai sudah dibalas</button>')+"</div>";
       }
       function renderSupportAdmin(){
         var box=document.getElementById("supportMsgList");if(!box)return;

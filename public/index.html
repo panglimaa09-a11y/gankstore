@@ -342,11 +342,11 @@
         <div class="auth-wrap" style="max-width:640px;margin:26px 0 0">
           <form class="panel" id="supportForm" novalidate>
             <h3>Hubungi Support</h3>
-            <p class="hint" style="font-size:14px;color:var(--ink-soft);font-weight:600;margin:-6px 0 14px">Pesanmu dibaca tim toko — bukan balasan otomatis. Untuk respon tercepat, hubungi langsung via WhatsApp di atas.</p>
+            <p class="hint" style="font-size:14px;color:var(--ink-soft);font-weight:600;margin:-6px 0 14px">Pesanmu dibaca tim toko — bukan balasan otomatis. Untuk respon tercepat, hubungi langsung via WhatsApp di atas. Ada komplain? Pilih topik <b>Komplain</b> di bawah.</p>
             <div class="form-error" id="supportError" role="alert"></div>
             <div class="field"><label for="sName">Nama</label><input id="sName" type="text" placeholder="cth. Bayu" maxlength="40" required /></div>
             <div class="field"><label for="sContact">Email / WhatsApp</label><input id="sContact" type="text" placeholder="cth. nama@email.com atau 081234567890" maxlength="90" required /></div>
-            <div class="field"><label for="sTopic">Topik</label><select id="sTopic" required><option>Pesanan</option><option>Pembayaran</option><option>Akun game</option><option>Top Up</option><option>Lainnya</option></select></div>
+            <div class="field"><label for="sTopic">Topik</label><select id="sTopic" required><option>Pesanan</option><option>Pembayaran</option><option>Akun game</option><option>Top Up</option><option>Komplain</option><option>Lainnya</option></select></div>
             <div class="field"><label for="sMessage">Pesan</label><textarea id="sMessage" rows="4" placeholder="Tulis pesanmu, sertakan nomor invoice bila ada…" maxlength="1000" required></textarea></div>
             <button class="btn-add" type="submit">Kirim Pesan</button>
             <p class="hint" id="supportNote" style="font-size:13.5px;color:var(--ink-soft);font-weight:600;margin:12px 0 0"></p>
@@ -918,6 +918,7 @@
         <button type="button" data-q="Status pesanan saya bagaimana?">Status pesanan</button>
         <button type="button" data-q="Bagaimana cara bayar?">Cara bayar</button>
         <button type="button" data-q="Apakah Top Up tersedia?">Top Up</button>
+        <button type="button" data-q="Saya mau komplain.">Komplain</button>
       </div>
       <form class="chat-form" id="chatForm">
         <input id="chatInput" type="text" placeholder="Tulis pertanyaanmu..." autocomplete="off" maxlength="1000" />
@@ -933,7 +934,7 @@
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="js/config.js?v=10"></script>
     <script src="js/supabase-client.js?v=16"></script>
-    <script src="js/app.js?v=17"></script>
+    <script src="js/app.js?v=18"></script>
     <script src="js/lamp.js"></script>
     <script src="js/topup.js?v=13"></script>
     <script src="js/qrcode.js?v=7"></script>
