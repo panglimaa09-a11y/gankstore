@@ -84,6 +84,14 @@ var TopUp = (function(){
 
   /* ---------- halaman paket per game + form order ---------- */
   function renderTopupGame(game){
+    /* Latar belakang khusus halaman Top Up Point Blank (gambar kiriman
+       Tuan, 10 Des 2026): banner hero + background gelap halaman.
+       Game lain tampil normal tanpa tema ini. */
+    var isPB = game === "Point Blank";
+    var hero = document.getElementById("topupPbHero");
+    if (hero) hero.hidden = !isPB;
+    var sec = document.querySelector('.page[data-page="topup-game"]');
+    if (sec) sec.classList.toggle("pb-theme", isPB);
     var gm = document.getElementById("topupGameMaint");
     var gbox = document.getElementById("topupPackages");
     var gem = document.getElementById("topupPkgEmpty");

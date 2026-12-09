@@ -150,6 +150,17 @@ body.sidebar-open{overflow:hidden}
 .nav-maint{display:inline-block;background:var(--amber);color:#1c1005;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;margin-left:6px;vertical-align:middle}
 .banner-link{position:relative;display:block}
 .banner-maint{position:absolute;top:12px;right:12px;background:var(--amber);color:#1c1005;font-size:12.5px;font-weight:800;padding:5px 12px;border-radius:999px;z-index:2}
+/* Latar belakang khusus halaman Top Up Point Blank (gambar kiriman
+   Tuan, 10 Des 2026): hero banner + background halaman gelap supaya
+   teks tetap terbaca di atas gambar. Hanya aktif bila section
+   topup-game punya class pb-theme (game Point Blank). */
+.topup-pb-hero{border-radius:14px;overflow:hidden;margin:14px 0 6px;border:1px solid var(--line);box-shadow:var(--shadow)}
+.topup-pb-hero img{display:block;width:100%;height:auto}
+.page[data-page="topup-game"].pb-theme{background-image:linear-gradient(rgba(4,8,16,.88),rgba(4,8,16,.94)),url("../brand/topup-pb-bg.jpg");background-size:cover;background-position:center top;background-attachment:fixed;color:#e8f2e4}
+.page[data-page="topup-game"].pb-theme .page-head p{color:#a9bda9}
+.page[data-page="topup-game"].pb-theme .page-head h1{color:#e8f2e4}
+.page[data-page="topup-game"].pb-theme .breadcrumb{color:#a9bda9}
+.page[data-page="topup-game"].pb-theme .back-link{color:#bef264}
 .mini.lunas{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .card-body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:8px;flex:1}
 .card-title{font-size:17px;font-weight:600;line-height:1.35}
