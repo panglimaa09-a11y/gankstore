@@ -362,9 +362,14 @@
     },
     sendSupport: function(msg){
       needClient();
+      /* JANGAN .select() setelah insert: policy SELECT support_messages
+         hanya admin — select-back membuat PostgREST menolak request
+         (401/403) walau baris sudah masuk, sehingga form Hubungi
+         Support & laporan provider selalu tampil "gagal" (bug ketemu
+         saat tes provider 10 Des 2026). Insert tanpa select = 201. */
       return client.from("support_messages").insert({
         name: msg.name, contact: msg.contact, topic: msg.topic, message: msg.message
-      }).select("*").single().then(function(res){ return take(res); });
+      }).then(function(res){ return take(res); });
     },
     listSupport: function(){
       needClient();
