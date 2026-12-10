@@ -72,11 +72,17 @@ var TopUp = (function(){
        tampilkan semua lagi, hapus filter di bawah ini. */
     games = games.filter(function(g){ return g.name === "Point Blank"; });
     grid.innerHTML = "";
+    /* Hero per game untuk kartu Top Up (perintah Tuan, 10 Des 2026:
+       kartu jangan polosan). Game tanpa hero tetap tampil teks saja. */
+    var CARD_HERO = { "Point Blank": "brand/topup-pb-hero.jpg" };
     games.forEach(function(g){
       var pkgs = packagesFor(g.name);
       var el = document.createElement("article");
       el.className = "card";
-      el.innerHTML = '<div class="card-body"><div class="card-title">' + esc(g.name) + '</div>' +
+      var hero = CARD_HERO[g.name]
+        ? '<div class="card-media"><img src="' + CARD_HERO[g.name] + '" alt="Top Up ' + esc(g.name) + ' — GankStore" loading="lazy"></div>'
+        : "";
+      el.innerHTML = hero + '<div class="card-body"><div class="card-title">' + esc(g.name) + '</div>' +
         '<div class="card-specs"><span>' + esc(g.currency) + '</span><span>' + (pkgs.length ? pkgs.length + " paket tersedia" : "Belum ada paket") + '</span></div>' +
         '<div class="card-foot">' +
         '<div class="card-actions"><a class="btn-detail" href="#/topup/' + encodeURIComponent(g.name) + '">Lihat Paket</a></div></div></div>';
