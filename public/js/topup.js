@@ -67,6 +67,10 @@ var TopUp = (function(){
     var grid = document.getElementById("topupGrid");
     if (!grid) return;
     var games = window.GS_CONFIG.TOPUP_GAMES || [];
+    /* SEMENTARA (perintah Tuan, 10 Des 2026): halaman Top Up hanya
+       tampilkan Point Blank dulu, game lain disembunyikan. Untuk
+       tampilkan semua lagi, hapus filter di bawah ini. */
+    games = games.filter(function(g){ return g.name === "Point Blank"; });
     grid.innerHTML = "";
     games.forEach(function(g){
       var pkgs = packagesFor(g.name);
