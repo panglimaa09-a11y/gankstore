@@ -76,6 +76,13 @@ var TopUp = (function(){
         '<div class="card-specs"><span>' + esc(g.currency) + '</span><span>' + (pkgs.length ? pkgs.length + " paket tersedia" : "Belum ada paket") + '</span></div>' +
         '<div class="card-foot">' +
         '<div class="card-actions"><a class="btn-detail" href="#/topup/' + encodeURIComponent(g.name) + '">Lihat Paket</a></div></div></div>';
+      /* Seluruh kartu bisa diklik (bukan cuma tombol kecil) — sama
+         seperti kartu katalog. Bug 10 Des 2026: di HP Tuan kartu Top Up
+         tidak bisa diklik sama sekali. */
+      el.addEventListener("click", function(ev){
+        if (ev.target.closest("button,a")) return;
+        location.hash = "#/topup/" + encodeURIComponent(g.name);
+      });
       grid.appendChild(el);
     });
     var empty = document.getElementById("topupEmpty");

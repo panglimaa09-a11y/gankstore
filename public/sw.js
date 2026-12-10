@@ -3,20 +3,27 @@
    jadi data pesanan/stok selalu segar.
    ATURAN CACHE: tiap kali js/app.js atau css/style.css berubah, naikkan
    ?v= di index.html DAN di CORE bawah ini — kalau tidak, HP yang sudah
-   pasang PWA tetap pakai file lama (cache-first) dan fitur baru tidak
-   jalan (kejadian 11 Nov 2026: slider tidak bergerak). */
-var CACHE = "gankstore-v7";
+   pasang PWA tetap pakai file lama dan fitur baru tidak jalan
+   (kejadian 11 Nov 2026: slider tidak bergerak; 10 Des 2026: kartu
+   Top Up tidak bisa diklik karena HP Tuan masih menjalankan topup.js
+   lama dari cache). Karena itu JS/CSS kini NETWORK-FIRST (bukan
+   cache-first): selalu ambil versi terbaru, cache hanya jadi cadangan
+   saat offline. Tiap perubahan sw.js ini juga WAJIB naikkan CACHE
+   di bawah supaya cache lama dibersihkan saat aktivasi. */
+var CACHE = "gankstore-v8";
 var CORE = [
   "/", "/index.html", "/manifest.json",
-  "/css/style.css?v=10", "/css/hero.css",
-  "/js/config.js?v=10", "/js/app.js?v=12", "/js/payments.js?v=8", "/js/topup.js", "/js/qrcode.js?v=7", "/js/support-chat.js?v=11",
-  "/js/supabase-client.js?v=12", "/js/lamp.js",
+  "/css/style.css?v=11", "/css/hero.css",
+  "/js/config.js?v=10", "/js/app.js?v=18", "/js/payments.js?v=9", "/js/topup.js?v=15", "/js/qrcode.js?v=7", "/js/support-chat.js?v=11",
+  "/js/supabase-client.js?v=16", "/js/lamp.js",
   "/icon.png", "/logo.png", "/banner.png", "/qris.jpg",
   "/brand/gankstore-banner.png",
   "/brand/gankstore-banner-pb.jpg",
   "/brand/gankstore-banner-pb-rank.jpg",
   "/brand/gankstore-banner-pb-exp.jpg",
   "/brand/gankstore-banner-pb-murah.jpg",
+  "/brand/topup-pb-hero.jpg",
+  "/brand/topup-pb-bg.jpg",
   "/icons/icon-192.png", "/icons/icon-512.png", "/icons/icon-maskable-512.png"
 ];
 self.addEventListener("install", function(e){
@@ -44,6 +51,11 @@ self.addEventListener("fetch", function(e){
       }).catch(function(){ return cached; });
       var isPage = e.request.mode === "navigate" || url.pathname === "/" || url.pathname.slice(-5) === ".html";
       if (isPage) return network;
+      /* JS/CSS: network-first — file lama dari cache tidak boleh
+         menahan perbaikan (bug kartu Top Up 10 Des 2026). Gambar tetap
+         cache-first supaya cepat. */
+      var isCode = /\.(js|css)$/.test(url.pathname);
+      if (isCode) return network.catch(function(){ return cached; });
       return cached || network;
     })
   );
